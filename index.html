@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>CrimeTrack Pro | Computerized Crime Tracking System</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="loader" id="loader"><div class="spinner"></div></div>
+
+    <div class="landing">
+        <header class="hero">
+            <div class="container">
+                <div class="logo">CrimeTrack <span>Pro</span></div>
+                <h1>Computerized Crime Tracking System</h1>
+                <p class="tagline">Secure • Real-time • Intelligent • Professional</p>
+                <p class="desc">A state-of-the-art platform for law enforcement agencies to report, track, and resolve criminal cases with precision and transparency.</p>
+                <a href="auth.html" class="btn-primary">Launch System</a>
+            </div>
+        </header>
+
+        <section class="features">
+            <div class="container">
+                <h2>Why Choose CrimeTrack Pro?</h2>
+                <div class="grid">
+                    <div class="card">
+                        <div class="icon">Live Updates</div>
+                        <h3>Real-Time Tracking</h3>
+                        <p>Monitor case progress instantly.</p>
+                    </div>
+                    <div class="card">
+                        <div class="icon">Bank-Level</div>
+                        <h3>Secure & Encrypted</h3>
+                        <p>End-to-end encryption by Firebase.</p>
+                    </div>
+                    <div class="card">
+                        <div class="icon">Reports</div>
+                        <h3>Smart Reports</h3>
+                        <p>Generate printable reports.</p>
+                    </div>
+                    <div class="card">
+                        <div class="icon">Roles</div>
+                        <h3>Role-Based Access</h3>
+                        <p>Admin • Officer • Client.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <div class="container">
+                <p>© 2025 CrimeTrack Pro – Final Year Project | Lagos, Nigeria</p>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        window.onload = () => setTimeout(() => document.getElementById('loader').classList.add('hide'), 300);
+    </script>
+</body>
+</html>

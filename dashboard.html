@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Home | CrimeTrack Pro</title>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+    <div class="loader" id="loader"><div class="spinner"></div><p>Connecting to server...</p></div>
+
+    <div class="dashboard">
+        <header>
+            <div class="logo">CrimeTrack <span>Pro</span></div>
+            <button class="btn-logout" id="logoutBtn">Logout</button>
+        </header>
+
+        <main class="container">
+            <div class="welcome">
+                <h1 id="welcomeText">Welcome</h1>
+                <p id="roleText">Loading...</p>
+            </div>
+
+            <!-- ADMIN MENU -->
+            <div id="adminMenu" class="hidden">
+                <h2 class="section-title">Admin Panel</h2>
+                <div class="grid">
+                    <button class="btn-primary large" onclick="showSection('caseHistory')">View All Cases</button>
+                    <button class="btn-primary large" onclick="showSection('updateRecord')">Update Record</button>
+                    <button class="btn-primary large" onclick="showSection('respond')">Respond to Case</button>
+                </div>
+            </div>
+
+            <!-- CLIENT MENU -->
+            <div id="clientMenu" class="hidden">
+                <h2 class="section-title">Client Portal</h2>
+                <div class="grid">
+                    <button class="btn-success large" onclick="showSection('fillCase')">Fill Case Data</button>
+                    <button class="btn-success large" onclick="showSection('uploadPassport')">Upload Passport</button>
+                    <button class="btn-success large" onclick="showSection('caseHistory')">View Case History</button>
+                    <button class="btn-success large" onclick="showSection('feedback')">Give Feedback</button>
+                </div>
+            </div>
+
+            <!-- CLIENT: FILL CASE -->
+            <div id="fillCase" class="section hidden">
+                <div class="form-card">
+                    <h2>Fill Case Data</h2>
+                    <input type="text" placeholder="Case Title" class="glass-input" id="clientCaseTitle"/>
+                    <input type="text" placeholder="Victim Name" class="glass-input" id="clientVictimName"/>
+                    <input type="text" placeholder="Location" class="glass-input" id="clientLocation"/>
+                    <textarea placeholder="Description" class="glass-textarea" id="clientCaseDesc"></textarea>
+                    <button class="btn-success full" id="submitCaseBtn">Submit Case</button>
+                </div>
+            </div>
+
+            <!-- CASE HISTORY (SHARED) -->
+            <div id="caseHistory" class="section hidden">
+                <div class="form-card">
+                    <h2>Case History</h2>
+                    <div id="historyList" class="report-output">Loading cases...</div>
+                </div>
+            </div>
+
+            <!-- FEEDBACK -->
+            <div id="feedback" class="section hidden">
+                <div class="form-card">
+                    <h2>Give Feedback</h2>
+                    <textarea placeholder="Your feedback..." class="glass-textarea" id="feedbackText"></textarea>
+                    <button class="btn-primary full" id="feedbackBtn">Send Feedback</button>
+                </div>
+            </div>
+
+            <!-- ADMIN: UPDATE RECORD -->
+            <div id="updateRecord" class="section hidden">
+                <div class="form-card">
+                    <h2>Update Record</h2>
+                    <div id="updateForm">Select a case from history</div>
+                </div>
+            </div>
+
+            <!-- ADMIN: RESPOND -->
+            <div id="respond" class="section hidden">
+                <div class="form-card">
+                    <h2>Respond to Case</h2>
+                    <div id="respondForm">Select a case from history</div>
+                </div>
+            </div>
+
+            <!-- CLIENT: UPLOAD PASSPORT -->
+            <div id="uploadPassport" class="section hidden">
+                <div class="form-card">
+                    <h2>Upload Passport</h2>
+                    <div style="text-align:center;margin:20px;">
+                        <img id="preview" src="" style="width:150px;height:150px;border-radius:50%;object-fit:cover;display:none;border:3px solid #fff;" />
+                        <p id="noImg">No photo selected</p>
+                    </div>
+                    <button class="btn-success full" id="chooseBtn">Choose Photo</button>
+                    <button class="btn-primary full" id="uploadBtn" style="margin-top:10px;display:none;">Upload Now</button>
+                    <p id="status"></p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        import { getDatabase, ref, push, onValue, get, set, remove, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js";
+
+        const app = initializeApp({
+            apiKey: "AIzaSyChTJJ1Q4_aS-d6pMwVrVaCYXucA-2ywWg",
+            authDomain: "crime-detection-7b509.firebaseapp.com",
+            databaseURL: "https://crime-detection-7b509-default-rtdb.firebaseio.com",
+            projectId: "crime-detection-7b509",
+            storageBucket: "crime-detection-7b509.firebasestorage.app",
+            messagingSenderId: "746846280601",
+            appId: "1:746846280601:web:94d23337e63fec53125108"
+        });
+
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+        const storage = getStorage(app);
+        const loader = document.getElementById('loader');
+
+        let allCases = {};
+        let currentCaseId = null;
+
+        onAuthStateChanged(auth, async (user) => {
+            if (!user) { location.replace('auth.html'); return; }
+
+            try {
+                const snap = await get(ref(db, 'users/' + user.uid)).catch(() => ({ val: () => null }));
+                let userData = snap.val();
+
+                if (!userData) {
+                    userData = { name: user.email.split('@')[0], role: "End-User (Client)", email: user.email };
+                    await set(ref(db, 'users/' + user.uid), userData);
+                }
+
+                document.getElementById('welcomeText').textContent = `Welcome, ${userData.name}`;
+                document.getElementById('roleText').textContent = `Role: ${userData.role}`;
+
+                if (userData.role === "Admin") {
+                    document.getElementById('adminMenu').classList.remove('hidden');
+                    document.getElementById('clientMenu').classList.add('hidden');
+                    loadAdminCases();
+                } else {
+                    document.getElementById('clientMenu').classList.remove('hidden');
+                    document.getElementById('adminMenu').classList.add('hidden');
+                    loadClientCases(user.uid);
+                }
+
+                loader.classList.add('hide');
+            } catch (err) {
+                console.error("Connection issue:", err);
+                document.getElementById('roleText').textContent = "Connected (Open Mode)";
+                document.getElementById('clientMenu').classList.remove('hidden');
+                loader.classList.add('hide');
+            }
+        });
+
+        function loadAdminCases() {
+            onValue(ref(db, 'cases'), (snap) => {
+                allCases = snap.val() || {};
+                const casesArray = Object.entries(allCases).map(([id, data]) => ({ id, ...data }));
+                const html = casesArray.length ? casesArray.map(c => `
+                    <div class="report-list">
+                        <li>
+                            <strong>${c.title || 'Untitled'}</strong><br>
+                            Victim: ${c.victim || 'N/A'} | Location: ${c.location || 'N/A'}<br>
+                            Status: <span class="status ${c.status || 'pending'}">${(c.status || 'pending').toUpperCase()}</span><br>
+                            <button class="btn-small" onclick="openUpdate('${c.id}')">Update</button>
+                            <button class="btn-small danger" onclick="deleteCase('${c.id}')">Delete</button>
+                            <button class="btn-small success" onclick="openRespond('${c.id}')">Respond</button>
+                        </li>
+                    </div>`).join('') : '<p>No cases yet.</p>';
+                document.getElementById('historyList').innerHTML = html;
+            });
+        }
+
+        function loadClientCases(uid) {
+            onValue(ref(db, 'cases'), (snap) => {
+                const cases = snap.val() || {};
+                const myCases = Object.values(cases).filter(c => c.clientId === uid);
+                const html = myCases.length ? myCases.map(c => `
+                    <div class="report-list">
+                        <li><strong>${c.title}</strong><br>${c.description}<br>
+                        Status: <span class="status ${c.status || 'pending'}">${(c.status || 'pending').toUpperCase()}</span>
+                        ${c.adminResponse ? `<br><em>Admin: ${c.adminResponse}</em>` : ''}
+                        </li>
+                    </div>`).join('') : '<p>No cases submitted yet.</p>';
+                document.getElementById('historyList').innerHTML = html;
+            });
+        }
+
+        window.showSection = id => {
+            document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+            if (id === 'caseHistory') {
+                if (document.getElementById('roleText').textContent.includes('Admin')) loadAdminCases();
+                else loadClientCases(auth.currentUser.uid);
+            }
+        };
+
+        document.getElementById('submitCaseBtn').onclick = () => {
+            const data = {
+                title: document.getElementById('clientCaseTitle').value || "Untitled",
+                victim: document.getElementById('clientVictimName').value || "Unknown",
+                location: document.getElementById('clientLocation').value || "N/A",
+                description: document.getElementById('clientCaseDesc').value,
+                status: 'pending',
+                clientId: auth.currentUser.uid,
+                submittedAt: new Date().toISOString()
+            };
+            push(ref(db, 'cases'), data).then(() => {
+                alert('Case submitted!');
+                ['clientCaseTitle','clientVictimName','clientLocation','clientCaseDesc'].forEach(id => document.getElementById(id).value = '');
+            });
+        };
+
+        window.openUpdate = id => {
+            currentCaseId = id;
+            const c = allCases[id];
+            document.getElementById('updateForm').innerHTML = `
+                <input type="text" id="adminTitle" class="glass-input" value="${c.title || ''}" placeholder="Title" />
+                <input type="text" id="adminVictim" class="glass-input" value="${c.victim || ''}" placeholder="Victim" />
+                <input type="text" id="adminLocation" class="glass-input" value="${c.location || ''}" placeholder="Location" />
+                <select id="adminStatus" class="glass-input">
+                    <option value="pending" ${c.status==='pending'?'selected':''}>Pending</option>
+                    <option value="investigating" ${c.status==='investigating'?'selected':''}>Investigating</option>
+                    <option value="resolved" ${c.status==='resolved'?'selected':''}>Resolved</option>
+                </select>
+                <button class="btn-primary full" onclick="saveUpdate()">Save</button>
+            `;
+            showSection('updateRecord');
+        };
+
+        window.saveUpdate = () => {
+            update(ref(db, 'cases/' + currentCaseId), {
+                title: document.getElementById('adminTitle').value,
+                victim: document.getElementById('adminVictim').value,
+                location: document.getElementById('adminLocation').value,
+                status: document.getElementById('adminStatus').value
+            }).then(() => { alert("Updated!"); showSection('caseHistory'); });
+        };
+
+        window.deleteCase = id => {
+            if (confirm("Delete forever?")) {
+                remove(ref(db, 'cases/' + id)).then(() => alert("Deleted!"));
+            }
+        };
+
+        window.openRespond = id => {
+            currentCaseId = id;
+            document.getElementById('respondForm').innerHTML = `
+                <textarea id="adminResp" class="glass-textarea" placeholder="Write response..."></textarea>
+                <button class="btn-success full" onclick="sendResponse()">Send</button>
+            `;
+            showSection('respond');
+        };
+
+        window.sendResponse = () => {
+            const resp = document.getElementById('adminResp').value.trim();
+            if (resp) {
+                update(ref(db, 'cases/' + currentCaseId), { adminResponse: resp, status: 'resolved' })
+                    .then(() => { alert("Response sent!"); showSection('caseHistory'); });
+            }
+        };
+
+        document.getElementById('feedbackBtn').onclick = () => {
+            const text = document.getElementById('feedbackText').value.trim();
+            if (text) {
+                push(ref(db, 'feedback'), { text, userId: auth.currentUser.uid, date: new Date().toISOString() })
+                    .then(() => { alert("Thank you!"); document.getElementById('feedbackText').value = ''; });
+            }
+        };
+
+        document.getElementById('logoutBtn').onclick = () => signOut(auth).then(() => location.replace('auth.html'));
+
+        // Passport Upload
+        const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*';
+        document.getElementById('chooseBtn').onclick = () => input.click();
+        input.onchange = e => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    document.getElementById('preview').src = ev.target.result;
+                    document.getElementById('preview').style.display = 'block';
+                    document.getElementById('noImg').style.display = 'none';
+                    document.getElementById('uploadBtn').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+        document.getElementById('uploadBtn').onclick = async () => {
+            const file = input.files[0];
+            if (!file) return;
+            const refPath = storageRef(storage, 'passports/' + auth.currentUser.uid + '.jpg');
+            await uploadBytes(refPath, file);
+            const url = await getDownloadURL(refPath);
+            await set(ref(db, 'users/' + auth.currentUser.uid + '/passport'), url);
+            document.getElementById('status').innerHTML = "<span style='color:green;'>Uploaded!</span>";
+        };
+
+        setTimeout(() => loader.classList.add('hide'), 5000);
+    </script>
+</body>
+</html>
